@@ -537,7 +537,20 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
    * 3. Total profit = total value - total invested
    * 4. Profit percentage = (profit / invested) × 100
    */
-  const lastClose = parsePrice(sortedData[sortedData.length - 1].CLOSE);
+  let lastClose = parsePrice(sortedData[sortedData.length - 1].CLOSE);
+  let finalDateStr = sortedData[sortedData.length - 1].DATE;
+
+  if (buyLimit > 0 && buyCount >= buyLimit) {
+    const lastSell = [...transactions].reverse().find(t => t.type === 'SELL');
+    if (lastSell) {
+      finalDateStr = lastSell.date;
+      const rowOnDate = sortedData.find(row => row.DATE === finalDateStr);
+      if (rowOnDate) {
+        lastClose = parsePrice(rowOnDate.CLOSE);
+      }
+    }
+  }
+
   let currentValue = 0;
 
   for (const pos of positions) {
@@ -560,7 +573,7 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
   // result = (avg_profit*100)/35000
   
   const startDate = new Date(sortedData[0].DATE);
-  const endDate = new Date(sortedData[sortedData.length - 1].DATE);
+  const endDate = new Date(finalDateStr);
   const timeDiff = Math.abs(endDate.getTime() - startDate.getTime());
   const totalDays = Math.ceil(timeDiff / (1000 * 3600 * 24)); 
   
@@ -598,7 +611,7 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
     currentPrice: lastClose,
     annualizedROI, // Add this to the return object
     startDate: sortedData[0].DATE,
-    endDate: sortedData[sortedData.length - 1].DATE,
+    endDate: finalDateStr,
     // Buy & Hold comparison
     buyHoldInvestment,
     buyHoldFinalValue,

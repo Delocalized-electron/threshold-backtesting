@@ -89,11 +89,11 @@ const SummaryCards: React.FC<SummaryCardsProps> = ({ results, stockName, baseCap
             <p className="text-2xl font-semibold">
               {(results.buyHoldProfitPercentage || 0) >= 0 ? '+' : ''}{results.buyHoldProfitPercentage?.toFixed(2) || '0.00'}%
             </p>
-            <p className="text-xs text-white/70 mt-1">Return percentage</p>
+            <p className="text-xs text-white/70 mt-1">One time Return %</p>
           </div>
 
           <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-lg p-4 text-white shadow-sm">
-            <p className="text-white/80 text-sm">Fixed ROI</p>
+            <p className="text-white/80 text-sm">One time ROI</p>
             <p className="text-2xl font-semibold">{results.buyHoldAnnualizedROI?.toFixed(2) || '0.00'}%</p>
             <p className="text-xs text-indigo-200 mt-1">Base: ₹{formatCurrency(baseCapital)}</p>
           </div>
