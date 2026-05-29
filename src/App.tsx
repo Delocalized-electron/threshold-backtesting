@@ -8,13 +8,16 @@ import OpenPositions from './components/OpenPositions';
 // Alternative: Stack-based engine (LIFO approach)
 //import { runBacktestStack as runBacktest } from './utils/backtestEngineStack';
 import { runBacktest } from './utils/backtestEngineV2';
+import DownloadPDF from './components/DownloadPDF';
 import type { StockData, BacktestResults } from './types';
 
 function App() {
-  const [results, setResults] = useState<BacktestResults | null>(null);
+   const [results, setResults] = useState<BacktestResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>('');
+  const [threshold, setThreshold] = useState<number>(5); // Default 5%
+  const [baseCapital, setBaseCapital] = useState<number>(350000); // Default ₹3,50,000
 
   const processCSV = (file: File) => {
     setLoading(true);
@@ -39,7 +42,7 @@ function App() {
             throw new Error('CSV must contain OPEN, HIGH, LOW, and CLOSE columns');
           }
 
-          const backtestResults = runBacktest(data);
+          const backtestResults = runBacktest(data, threshold, baseCapital);
           setResults(backtestResults);
         } catch (err) {
           setError(err instanceof Error ? err.message : 'An error occurred');
@@ -58,6 +61,7 @@ function App() {
     const file = e.target.files?.[0];
     if (file) {
       processCSV(file);
+      e.target.value = ''; // Reset input to allow selecting the same file again or triggering change correctly
     }
   };
 
@@ -69,8 +73,50 @@ function App() {
             Stock Backtesting Application
           </h1>
           <p className="text-gray-600 mb-8">
-            Upload your CSV to analyze buy/sell patterns with 5% threshold strategy
+            Upload your CSV to analyze buy/sell patterns with dynamic threshold strategy
           </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <label htmlFor="threshold" className="block text-sm font-medium text-gray-700 mb-2">
+                Buy Threshold (%)
+              </label>
+              <div className="flex items-center gap-4">
+                <input
+                  type="number"
+                  id="threshold"
+                  value={threshold}
+                  onChange={(e) => setThreshold(Number(e.target.value))}
+                  className="block w-32 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border text-gray-900"
+                  min="1"
+                  max="50"
+                />
+                <span className="text-sm text-gray-500">
+                  (Higher positions trigger at {threshold * 2}% and {threshold * 4}%)
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="baseCapital" className="block text-sm font-medium text-gray-700 mb-2">
+                Base Capital (₹)
+              </label>
+              <div className="flex items-center gap-4">
+                <input
+                  type="number"
+                  id="baseCapital"
+                  value={baseCapital}
+                  onChange={(e) => setBaseCapital(Number(e.target.value))}
+                  className="block w-40 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border text-gray-900"
+                  min="10000"
+                  step="10000"
+                />
+                <span className="text-sm text-gray-500">
+                  (For ROI calculations)
+                </span>
+              </div>
+            </div>
+          </div>
 
           <FileUpload onFileUpload={handleFileUpload} />
 
@@ -88,14 +134,20 @@ function App() {
           )}
 
           {results && (
-            <div className="space-y-6">
-              <SummaryCards 
-                results={results} 
-                stockName={fileName.replace(/\.[^/.]+$/, "")} // Remove extension
-              />
-              <TransactionHistory transactions={results.transactions} />
-              <OpenPositions positions={results.remainingPositions} currentPrice={results.currentPrice} />
-            </div>
+            <>
+              <div className="flex justify-end mb-4">
+                <DownloadPDF/>
+              </div>
+              <div id="backtest-results" className="space-y-6">
+                <SummaryCards 
+                  results={results} 
+                  stockName={fileName.replace(/\.[^/.]+$/, "")} // Remove extension
+                  baseCapital={baseCapital}
+                />
+                <TransactionHistory transactions={results.transactions} baseThreshold={threshold} />
+                <OpenPositions positions={results.remainingPositions} currentPrice={results.currentPrice} baseThreshold={threshold} />
+              </div>
+            </>
           )}
         </div>
       </div>

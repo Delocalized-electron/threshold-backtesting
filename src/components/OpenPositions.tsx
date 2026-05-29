@@ -4,9 +4,10 @@ import type { Position } from '../types';
 interface OpenPositionsProps {
   positions: Position[];
   currentPrice: number;
+  baseThreshold?: number;
 }
 
-const OpenPositions: React.FC<OpenPositionsProps> = ({ positions, currentPrice }) => {
+const OpenPositions: React.FC<OpenPositionsProps> = ({ positions, currentPrice, baseThreshold = 5 }) => {
   if (positions.length === 0) return null;
 
   return (
@@ -33,7 +34,11 @@ const OpenPositions: React.FC<OpenPositionsProps> = ({ positions, currentPrice }
               const invested = pos.shares * pos.buyPrice;
               const currentValue = pos.shares * currentPrice;
               const unrealizedPL = currentValue - invested;
-              const targetSellPrice = pos.buyPrice * 1.05;
+              
+              const sellThreshold = pos.threshold || (baseThreshold / 100);
+              const targetSellPrice = pos.buyPrice * (1 + sellThreshold);
+              
+              const isHigherTier = pos.threshold && (pos.threshold > (baseThreshold / 100) + 0.001);
               
               return (
                 <tr key={idx} className="border-b border-amber-200">
@@ -41,14 +46,11 @@ const OpenPositions: React.FC<OpenPositionsProps> = ({ positions, currentPrice }
                   <td className="py-3 px-4 text-right text-gray-800">
                     <div className="flex items-center justify-end gap-2">
                       ₹{pos.buyPrice.toFixed(2)}
-                      {pos.threshold && pos.threshold > 0.05 && pos.threshold < 0.15 && (
-                        <span className="px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">
-                          10% Dip
-                        </span>
-                      )}
-                      {pos.threshold && pos.threshold >= 0.15 && (
-                        <span className="px-2 py-0.5 text-xs font-medium bg-purple-100 text-purple-800 rounded-full">
-                          20% Dip
+                      {isHigherTier && (
+                        <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${
+                           pos.threshold! * 100 > 15 ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'
+                        }`}>
+                          {(pos.threshold! * 100).toFixed(0)}% Dip
                         </span>
                       )}
                     </div>

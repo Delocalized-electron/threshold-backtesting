@@ -31,12 +31,13 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
  *   - Sell ₹100 at ₹105 → ref = ₹105
  *   - Check buy: 5% below ₹105 = ₹99.75, if LOW ≤ ₹99.75 → buy
  */
-export const runBacktest = (data: StockData[]): BacktestResults => {
+ export const runBacktest = (data: StockData[], userThresholdPercent: number = 5, baseCapital: number = 350000): BacktestResults => {
   console.log('🚀 Reference-Based Engine V2 Started');
 
   // Trading parameters
   const LOT_SIZE = 100000; // Fixed investment amount per trade: ₹1,00,000
-  const THRESHOLD = 0.05; // 5% threshold for buy/sell triggers
+  const BASE_THRESHOLD = userThresholdPercent / 100; // Convert 5 to 0.05
+  // const THRESHOLD = BASE_THRESHOLD; // Old constant, replaced by dynamic use
 
   /**
    * Helper function to parse Indian number format with commas
@@ -74,7 +75,7 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
     shares: firstShares,
     date: sortedData[0].DATE, // Fix: Add date
     buyDate: sortedData[0].DATE,
-    threshold: THRESHOLD // Initial buy is always at standard threshold
+    threshold: BASE_THRESHOLD // Initial buy is always at standard threshold
   });
   totalInvested += firstShares * firstPrice;
   reference = firstPrice; // Set initial reference
@@ -84,7 +85,8 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
     type: 'BUY',
     price: firstPrice,
     shares: firstShares,
-    amount: firstShares * firstPrice
+    amount: firstShares * firstPrice,
+    threshold: BASE_THRESHOLD
   });
 
 
@@ -104,14 +106,14 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
     // Shows buy/sell triggers and why conditions pass/fail
     // Remove or comment out after debugging
     // ============================================================================
-    const refBuyPrice = reference * (1 - THRESHOLD);
+    const refBuyPrice = reference * (1 - BASE_THRESHOLD);
     const shouldLog = i < 10 || i > sortedData.length - 10 || positions.length === 0; // First and last 10 days, or when no positions
 
     if (shouldLog) {
       console.log(`\n${date}: HIGH=${high.toFixed(2)}, LOW=${low.toFixed(2)}, CLOSE=${close.toFixed(2)}`);
       console.log(`  Reference=${reference.toFixed(2)}, BuyTrigger=${refBuyPrice.toFixed(2)}`);
       if (positions.length > 0) {
-        console.log(`  SellTrigger=${(positions[0].buyPrice * 1.05).toFixed(2)}`);
+        console.log(`  SellTrigger=${(positions[0].buyPrice * (1 + BASE_THRESHOLD)).toFixed(2)}`);
       }
       console.log(`  BuyCondition: ${low.toFixed(2)} <= ${refBuyPrice.toFixed(2)} <= ${high.toFixed(2)} = ${low <= refBuyPrice && refBuyPrice <= high}`);
       console.log(`  Positions: ${positions.length}, Reference vs Close: ${((close/reference - 1) * 100).toFixed(1)}%`);
@@ -142,7 +144,7 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
       const lastSellPrice = reference;
 
       // Check if price has risen 5% above last sell
-      if (close > lastSellPrice * 1.05) {
+      if (close > lastSellPrice * (1 + BASE_THRESHOLD)) {
         // Enter/continue recovery mode: use HIGH as reference
         if (close > reference) {
           // Update reference to today's HIGH
@@ -163,7 +165,7 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
       reference = close;
       console.log(`${date}: ⚠️ FALLING STOCK DETECTED - Price fell 20%+ below reference.`);
       console.log(`  Old reference: ₹${oldRef.toFixed(2)} → New reference: ₹${reference.toFixed(2)}`);
-      console.log(`  New buy trigger will be: ₹${(reference * 0.95).toFixed(2)}`);
+      console.log(`  New buy trigger will be: ₹${(reference * (1 - BASE_THRESHOLD)).toFixed(2)}`);
     }
     // ============================================================================
 
@@ -228,7 +230,7 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
            const sellablePos = positions[sellablePosIndex];
            // Use the position's specific threshold for sell target
            // If bought at 10% dip, sell at 10% profit. If 5%, sell at 5%.
-           const sellThreshold = sellablePos.threshold || THRESHOLD;
+           const sellThreshold = sellablePos.threshold || BASE_THRESHOLD;
            const sellPrice = sellablePos.buyPrice * (1 + sellThreshold);
            
            if (high >= sellPrice) {
@@ -276,7 +278,7 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
         } else {
             // Normal sell logic for position NOT bought today
             // Use the position's specific threshold for sell target
-            const sellThreshold = pos.threshold || THRESHOLD;
+            const sellThreshold = pos.threshold || BASE_THRESHOLD;
             const sellPrice = pos.buyPrice * (1 + sellThreshold);
             
             if (high >= sellPrice) {
@@ -335,15 +337,15 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
       const MAX_POSITIONS = 5;
 
       // Determine dynamic threshold based on number of positions
-      // 0-2 positions: 5% drop
-      // 3 positions: 10% drop (for the 4th buy)
-      // 4 positions: 20% drop (for the 5th buy)
-      let currentThreshold = THRESHOLD; // Default 5%
+      // 0-2 positions: BASE_THRESHOLD (e.g., 5%)
+      // 3 positions: 2 * BASE_THRESHOLD (e.g., 10%)
+      // 4 positions: 4 * BASE_THRESHOLD (e.g., 20%)
+      let currentThreshold = BASE_THRESHOLD; 
       
       if (positions.length === 3) {
-        currentThreshold = 0.10;
+        currentThreshold = BASE_THRESHOLD * 2;
       } else if (positions.length >= 4) {
-        currentThreshold = 0.20;
+        currentThreshold = BASE_THRESHOLD * 4;
       }
 
       // Check if we have reached the maximum number of positions
@@ -555,7 +557,21 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
   
   const yearsElapsed = totalDays / 365;
   const annualizedProfit = yearsElapsed > 0 ? totalProfit / yearsElapsed : 0;
-  const annualizedROI = (annualizedProfit * 100) / 350000;
+  const annualizedROI = (annualizedProfit * 100) / baseCapital;
+
+  /**
+   * BUY & HOLD COMPARISON
+   * Calculate what would happen if we bought at OPEN on first day with baseCapital
+   * and held until the last day
+   */
+  const firstOpenPrice = parsePrice(sortedData[0].OPEN);
+  const buyHoldShares = Math.floor(baseCapital / firstOpenPrice);
+  const buyHoldInvestment = buyHoldShares * firstOpenPrice;
+  const buyHoldFinalValue = buyHoldShares * lastClose;
+  const buyHoldProfit = buyHoldFinalValue - buyHoldInvestment;
+  const buyHoldProfitPercentage = buyHoldInvestment > 0 ? (buyHoldProfit / buyHoldInvestment) * 100 : 0;
+  const buyHoldAnnualizedProfit = yearsElapsed > 0 ? buyHoldProfit / yearsElapsed : 0;
+  const buyHoldAnnualizedROI = (buyHoldAnnualizedProfit * 100) / baseCapital;
 
   /**
    * RETURN RESULTS
@@ -573,7 +589,13 @@ export const runBacktest = (data: StockData[]): BacktestResults => {
     currentPrice: lastClose,
     annualizedROI, // Add this to the return object
     startDate: sortedData[0].DATE,
-    endDate: sortedData[sortedData.length - 1].DATE
+    endDate: sortedData[sortedData.length - 1].DATE,
+    // Buy & Hold comparison
+    buyHoldInvestment,
+    buyHoldFinalValue,
+    buyHoldProfit,
+    buyHoldProfitPercentage,
+    buyHoldAnnualizedROI
   };
 };
 

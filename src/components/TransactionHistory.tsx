@@ -3,9 +3,10 @@ import type { Transaction } from '../types';
 
 interface TransactionHistoryProps {
   transactions: Transaction[];
+  baseThreshold?: number; // Optional prop for filtering badges
 }
 
-const TransactionHistory: React.FC<TransactionHistoryProps> = ({ transactions }) => {
+const TransactionHistory: React.FC<TransactionHistoryProps> = ({ transactions, baseThreshold = 5 }) => {
   return (
     <div className="bg-gray-50 rounded-xl p-6 mb-6">
       <h2 className="text-2xl font-bold text-gray-800 mb-4">Transaction History</h2>
@@ -23,7 +24,11 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({ transactions })
             </tr>
           </thead>
           <tbody>
-            {transactions.map((txn, idx) => (
+            {transactions.map((txn, idx) => {
+              // Only show badge if threshold is significantly higher than base
+              const isHigherTier = txn.threshold && (txn.threshold > (baseThreshold / 100) + 0.001);
+              
+              return (
               <tr key={idx} className="border-b border-gray-200 hover:bg-white transition">
                 <td className="py-3 px-4 text-gray-800">{txn.date}</td>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -32,24 +37,18 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({ transactions })
                   }`}>
                     {txn.type}
                   </span>
-                  {txn.type === 'BUY' && txn.threshold && txn.threshold > 0.05 && txn.threshold < 0.15 && (
-                    <span className="ml-2 px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                      10% Dip
+                  {txn.type === 'BUY' && isHigherTier && (
+                    <span className={`ml-2 px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                      txn.threshold! * 100 > 15 ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'
+                    }`}>
+                      {(txn.threshold! * 100).toFixed(0)}% Dip
                     </span>
                   )}
-                  {txn.type === 'BUY' && txn.threshold && txn.threshold >= 0.15 && (
-                    <span className="ml-2 px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">
-                      20% Dip
-                    </span>
-                  )}
-                  {txn.type === 'SELL' && txn.threshold && txn.threshold > 0.05 && txn.threshold < 0.15 && (
-                    <span className="ml-2 px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                      10% Profit
-                    </span>
-                  )}
-                  {txn.type === 'SELL' && txn.threshold && txn.threshold >= 0.15 && (
-                    <span className="ml-2 px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-teal-100 text-teal-800">
-                      20% Profit
+                  {txn.type === 'SELL' && isHigherTier && (
+                    <span className={`ml-2 px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                      txn.threshold! * 100 > 15 ? 'bg-teal-100 text-teal-800' : 'bg-green-100 text-green-800'
+                    }`}>
+                      {(txn.threshold! * 100).toFixed(0)}% Profit
                     </span>
                   )}
                 </td>
@@ -76,7 +75,8 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({ transactions })
                   )}
                 </td>
               </tr>
-            ))}
+            );
+          })}
           </tbody>
         </table>
       </div>

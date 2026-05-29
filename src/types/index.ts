@@ -50,4 +50,10 @@ export interface BacktestResults {
   annualizedROI?: number;
   startDate?: string;
   endDate?: string;
+  // Buy & Hold comparison
+  buyHoldInvestment?: number;
+  buyHoldFinalValue?: number;
+  buyHoldProfit?: number;
+  buyHoldProfitPercentage?: number;
+  buyHoldAnnualizedROI?: number;
 }
