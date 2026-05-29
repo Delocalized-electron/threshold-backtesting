@@ -18,6 +18,7 @@ function App() {
   const [fileName, setFileName] = useState<string>('');
   const [threshold, setThreshold] = useState<number>(5); // Default 5%
   const [baseCapital, setBaseCapital] = useState<number>(350000); // Default ₹3,50,000
+  const [buyLimit, setBuyLimit] = useState<number>(0); // Default 0 = no limit
 
   const processCSV = (file: File) => {
     setLoading(true);
@@ -42,7 +43,7 @@ function App() {
             throw new Error('CSV must contain OPEN, HIGH, LOW, and CLOSE columns');
           }
 
-          const backtestResults = runBacktest(data, threshold, baseCapital);
+          const backtestResults = runBacktest(data, threshold, baseCapital, buyLimit);
           setResults(backtestResults);
         } catch (err) {
           setError(err instanceof Error ? err.message : 'An error occurred');
@@ -113,6 +114,26 @@ function App() {
                 />
                 <span className="text-sm text-gray-500">
                   (For ROI calculations)
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="buyLimit" className="block text-sm font-medium text-gray-700 mb-2">
+                Buy Limit
+              </label>
+              <div className="flex items-center gap-4">
+                <input
+                  type="number"
+                  id="buyLimit"
+                  value={buyLimit === 0 ? '' : buyLimit}
+                  onChange={(e) => setBuyLimit(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                  placeholder="No limit"
+                  className="block w-32 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border text-gray-900"
+                  min="1"
+                />
+                <span className="text-sm text-gray-500">
+                  {buyLimit > 0 ? `Stop buying after ${buyLimit} buys` : 'Unlimited buys'}
                 </span>
               </div>
             </div>

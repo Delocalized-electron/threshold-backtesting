@@ -31,7 +31,7 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
  *   - Sell ₹100 at ₹105 → ref = ₹105
  *   - Check buy: 5% below ₹105 = ₹99.75, if LOW ≤ ₹99.75 → buy
  */
- export const runBacktest = (data: StockData[], userThresholdPercent: number = 5, baseCapital: number = 350000): BacktestResults => {
+ export const runBacktest = (data: StockData[], userThresholdPercent: number = 5, baseCapital: number = 350000, buyLimit: number = 0): BacktestResults => {
   console.log('🚀 Reference-Based Engine V2 Started');
 
   // Trading parameters
@@ -60,6 +60,7 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
   let totalRealized = 0;                // Total money received from sales
   let reference = 0;                    // Current reference price for buy/sell triggers
   let sellHistory: number[] = [];       // Track ALL sell prices for future buy opportunities
+  let buyCount = 0;                     // Track total number of buys executed
 
 
   /**
@@ -78,6 +79,7 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
     threshold: BASE_THRESHOLD // Initial buy is always at standard threshold
   });
   totalInvested += firstShares * firstPrice;
+  buyCount++; // Count the initial buy
   reference = firstPrice; // Set initial reference
 
   transactions.push({
@@ -348,11 +350,17 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
         currentThreshold = BASE_THRESHOLD * 4;
       }
 
+      // Check if we have reached the buy limit (0 = unlimited)
+      const buyLimitReached = buyLimit > 0 && buyCount >= buyLimit;
+
       // Check if we have reached the maximum number of positions
-      if (positions.length >= MAX_POSITIONS) {
-        // Skip buy logic if we are at capacity
+      if (positions.length >= MAX_POSITIONS || buyLimitReached) {
+        // Skip buy logic if we are at capacity or buy limit reached
         // We still continue the loop to check for sells (which we already did in Step 1)
         // So we just break the loop if no action was taken in Step 1
+        if (buyLimitReached && positions.length < MAX_POSITIONS) {
+          console.log(`${date}: Buy limit (${buyLimit}) reached. Only selling remaining positions.`);
+        }
         if (!actionTaken) break;
       } else {
         // 1. Check reference-based buy
@@ -486,11 +494,12 @@ import type { StockData, BacktestResults, Position, Transaction } from '../types
             
             // Track that we bought at this price today
             buyPricesToday.add(buyPrice);
+            buyCount++; // Increment total buy counter
             
             // Update reference to the new buy price
             reference = buyPrice;
             
-            console.log(`${date}: BOUGHT at ${buyPrice.toFixed(2)} (Threshold: ${(currentThreshold*100).toFixed(0)}%), new reference = ${reference.toFixed(2)}`);
+            console.log(`${date}: BOUGHT at ${buyPrice.toFixed(2)} (Threshold: ${(currentThreshold*100).toFixed(0)}%), new reference = ${reference.toFixed(2)}, total buys = ${buyCount}${buyLimit > 0 ? ` / ${buyLimit}` : ''}`);
             
             actionTaken = true; // We took an action, continue loop
           }
