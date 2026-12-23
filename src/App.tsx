@@ -66,8 +66,18 @@ function App() {
     }
   };
 
+  const handleLoadSample = async () => {
+    try {
+      const response = await fetch('/sample-ohlc.csv');
+      if (!response.ok) throw new Error('Could not load the sample data');
+      processCSV(new File([await response.text()], 'Sample data (fictional).csv'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load the sample data');
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-8">
+    <div className="bg-gradient-to-br from-blue-50 to-indigo-100 p-4 sm:p-8">
       <div className="max-w-6xl mx-auto">
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <h1 className="text-4xl font-bold text-gray-800 mb-2">
@@ -140,6 +150,13 @@ function App() {
           </div>
 
           <FileUpload onFileUpload={handleFileUpload} />
+
+          <div className="mb-8 text-center print:hidden">
+            <button type="button" className="site-button" onClick={() => void handleLoadSample()}>
+              Try with sample data
+            </button>
+            <p className="mt-2 text-sm text-gray-500">Six days of fictional prices</p>
+          </div>
 
           {loading && (
             <div className="text-center py-8">

@@ -204,7 +204,8 @@ Key notes:
 | Command           | What it does                                         |
 | ----------------- | ---------------------------------------------------- |
 | `npm run dev`     | Start Vite dev server with HMR                       |
-| `npm run build`   | TypeScript check → Vite build → Firebase deploy      |
+| `npm run build`   | TypeScript check → Vite build (does not deploy)      |
+| `npm run deploy`  | Build, then deploy to Firebase Hosting               |
 | `npm run lint`    | Run ESLint                                           |
 | `npm run preview` | Preview the production build locally                 |
 
@@ -215,8 +216,9 @@ Key notes:
 - **Firebase Hosting** serves the `dist/` folder.
 - SPA rewrites: all routes → `/index.html`.
 - Project ID: `backtesting-4c1a6`.
-- The `build` script automatically deploys — no separate deploy step needed.
-- Firebase config is in `.env` (gitignored) and also hardcoded inline in `index.html`.
+- `npm run build` does not deploy. Use `npm run deploy`.
+- `index.html` holds the static header, guide, FAQ and footer. The Firebase init script was removed; ignore older notes about it in this file.
+- There is no SPA rewrite. Unknown URLs return `public/404.html`.
 
 ---
 

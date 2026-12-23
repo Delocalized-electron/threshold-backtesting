@@ -12,7 +12,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileUpload }) => {
         <div className="flex flex-col items-center justify-center pt-5 pb-6">
           <Upload className="w-12 h-12 text-indigo-500 mb-3" />
           <p className="mb-2 text-sm text-gray-700">
-            <span className="font-semibold">Click to upload</span> or drag and drop
+            <span className="font-semibold">Click to choose a file</span>
           </p>
           <p className="text-xs text-gray-500">CSV file with stock data</p>
         </div>
