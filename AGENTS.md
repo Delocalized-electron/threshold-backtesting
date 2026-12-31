@@ -22,16 +22,17 @@
 | -------------- | ------------------------------------------------ |
 | Framework      | **React 19** (TypeScript)                        |
 | Bundler        | **Vite 7** with `@vitejs/plugin-react`           |
-| Styling        | **Tailwind CSS v4** via `@tailwindcss/vite` plugin |
+| Styling        | Plain CSS in `src/styles/` (no Tailwind)         |
 | CSV parsing    | **PapaParse** (`papaparse`)                      |
 | Icons          | **Lucide React** (`lucide-react`)                |
 | Deployment     | **Firebase Hosting** (project: `backtesting-4c1a6`) |
 | Language       | TypeScript ~5.9, target ES2022                   |
 
 ### Important Notes
-- Tailwind v4 uses `@import "tailwindcss"` in CSS (no `tailwind.config.js` needed — config is CSS-first).
-- The Vite plugin `@tailwindcss/vite` handles Tailwind integration.
-- The `build` script in `package.json` runs `tsc -b && vite build && firebase deploy` — it **auto-deploys** on build.
+- Styles live in `src/styles/app.css`. Its first block holds the theme colours (Orchid).
+- `src/styles/base.css`, `src/styles/fonts*`, `src/hooks/` and `src/components/Key.tsx`, `Layout.tsx`, `AdSpot.tsx` come from the WFO calculator project. Change them together. This tool overrides the colours in `app.css`.
+- The page is rendered to full HTML during the build (`src/render.tsx`, called by `vite.config.ts`), then React takes over (`src/main.tsx`). Code that runs while rendering must not use `window` or `document`.
+- `npm run build` does not deploy. `npm run deploy` does.
 - Firebase config values live in `.env` with `REACT_APP_*` prefix (note: in Vite, use `import.meta.env.VITE_*` for runtime access — the `index.html` inline script uses `process.env` which won't work in Vite; this is a known issue but Firebase init in `index.html` is mostly a placeholder).
 
 ---
@@ -40,9 +41,9 @@
 
 ```
 backtesting/
-├── index.html                     # HTML entry point (includes Firebase SDK init script)
+├── index.html, 404.html           # Head tags only; the page itself is rendered from src/
 ├── package.json                   # Dependencies and scripts
-├── vite.config.ts                 # Vite + React + Tailwind plugins
+├── vite.config.ts                 # Vite + React, and rendering each page to HTML
 ├── tsconfig.json                  # Root TS config (references app + node)
 ├── tsconfig.app.json              # App TS config (strict, ES2022, react-jsx)
 ├── tsconfig.node.json             # Node TS config (for vite.config)
@@ -51,10 +52,12 @@ backtesting/
 ├── .env                           # Firebase config env vars (gitignored)
 ├── eslint.config.js               # ESLint config
 ├── src/
-│   ├── main.tsx                   # React entry — renders <App /> into #root
+│   ├── main.tsx                   # React entry — hydrates the built page
 │   ├── App.tsx                    # Root component — state management, CSV upload, orchestration
-│   ├── App.css                    # Legacy CSS (Vite boilerplate, mostly unused)
-│   ├── index.css                  # Global styles + Tailwind import + print styles
+│   ├── render.tsx                 # Renders a page to HTML during the build
+│   ├── NotFound.tsx               # The 404 page
+│   ├── styles/                    # app.css (this tool, theme, print), base.css, fonts
+│   ├── hooks/                     # Button presses and drawings
 │   ├── types/
 │   │   └── index.ts               # All TypeScript interfaces (StockData, Position, Transaction, BacktestResults)
 │   ├── utils/
@@ -64,7 +67,9 @@ backtesting/
 │       ├── SummaryCards.tsx        # Dashboard cards (invested, profit, ROI, Buy & Hold comparison)
 │       ├── TransactionHistory.tsx  # Full table of all BUY/SELL transactions
 │       ├── OpenPositions.tsx       # Table of unsold positions with unrealized P/L
-│       └── DownloadPDF.tsx         # Print/Save-as-PDF button (uses window.print())
+│       ├── DownloadPDF.tsx         # Print/Save-as-PDF button (uses window.print())
+│       ├── Guide.tsx               # The guide and FAQ under the tool
+│       └── Layout.tsx, Key.tsx, AdSpot.tsx  # Header and footer, buttons, hidden ad spots
 └── dist/                          # Build output (deployed to Firebase)
 ```
 
@@ -178,8 +183,8 @@ There is a commented-out block (~lines 386–450) for buy triggers based on sell
 
 ### DownloadPDF.tsx
 - Triggers `window.print()` for browser-native print/save-as-PDF.
-- Has `print:hidden` class to hide itself during printing.
-- Print styles are defined in `index.css` (`@media print` block).
+- Has the `no-print` class to hide itself during printing.
+- Print styles are defined in `src/styles/app.css` (`@media print` block).
 
 ---
 
@@ -217,8 +222,8 @@ Key notes:
 - SPA rewrites: all routes → `/index.html`.
 - Project ID: `backtesting-4c1a6`.
 - `npm run build` does not deploy. Use `npm run deploy`.
-- `index.html` holds the static header, guide, FAQ and footer. The Firebase init script was removed; ignore older notes about it in this file.
-- There is no SPA rewrite. Unknown URLs return `public/404.html`.
+- The Firebase init script was removed; ignore older notes about it in this file.
+- There is no SPA rewrite. Unknown URLs return `404.html`.
 
 ---
 
@@ -226,7 +231,7 @@ Key notes:
 
 1. **Firebase init in `index.html`**: Uses `process.env.REACT_APP_*` which is a CRA convention. In Vite, env vars are accessed via `import.meta.env.VITE_*`. The inline Firebase init script likely doesn't resolve these variables correctly at runtime. This appears to be non-functional / placeholder code.
 
-2. **`App.css` is mostly unused**: Contains boilerplate Vite/React styles (logo spin, card styles). The actual styling is done via Tailwind classes and `index.css`.
+2. **Rupee sign in headings**: ₹ in the display font comes from `bricolage-grotesque-latin-ext.woff2`. Keep that file.
 
 3. **Sell History buy triggers are disabled**: The code block at lines ~386–450 in `backtestEngineV2.ts` is commented out. It previously allowed buying based on previous sell prices. Re-enabling it would change the strategy behavior significantly.
 
@@ -249,8 +254,8 @@ Key notes:
 ### Adding a new display component:
 1. Create component in `src/components/`.
 2. Import and use in `App.tsx` inside the `{results && (...)}` block.
-3. Use Tailwind classes for styling (consistent with existing components).
-4. Add `print:hidden` class to elements that should not appear in PDF export.
+3. Style it in `src/styles/app.css`, reusing `.stat`, `.panel` and `.tag`.
+4. Add the `no-print` class to elements that should not appear in PDF export.
 
 ### Modifying the trading strategy:
 1. All strategy logic lives in `backtestEngineV2.ts`.

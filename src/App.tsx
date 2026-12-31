@@ -9,6 +9,10 @@ import OpenPositions from './components/OpenPositions';
 //import { runBacktestStack as runBacktest } from './utils/backtestEngineStack';
 import { runBacktest } from './utils/backtestEngineV2';
 import DownloadPDF from './components/DownloadPDF';
+import { AdSpot } from './components/AdSpot';
+import { Guide } from './components/Guide';
+import { KeyButton } from './components/Key';
+import { Layout } from './components/Layout';
 import type { StockData, BacktestResults } from './types';
 
 function App() {
@@ -77,119 +81,115 @@ function App() {
   };
 
   return (
-    <div className="bg-gradient-to-br from-blue-50 to-indigo-100 p-4 sm:p-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          <h1 className="text-4xl font-bold text-gray-800 mb-2">
-            Stock Backtesting Application
-          </h1>
-          <p className="text-gray-600 mb-8">
-            Upload your CSV to analyze buy/sell patterns with dynamic threshold strategy
-          </p>
+    <Layout>
+      <main>
+        <section className="wrap block tool-section" aria-label="Backtesting tool">
+          <div className="sheet">
+            <h1>Stock Backtesting Application</h1>
+            <p className="intro">
+              Upload your CSV to analyze buy/sell patterns with dynamic threshold strategy
+            </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div>
-              <label htmlFor="threshold" className="block text-sm font-medium text-gray-700 mb-2">
-                Buy Threshold (%)
-              </label>
-              <div className="flex items-center gap-4">
-                <input
-                  type="number"
-                  id="threshold"
-                  value={threshold}
-                  onChange={(e) => setThreshold(Number(e.target.value))}
-                  className="block w-32 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border text-gray-900"
-                  min="1"
-                  max="50"
-                />
-                <span className="text-sm text-gray-500">
-                  (Higher positions trigger at {threshold * 2}% and {threshold * 4}%)
-                </span>
+            <div className="settings">
+              <div>
+                <label htmlFor="threshold">Buy Threshold (%)</label>
+                <div className="setting">
+                  <input
+                    type="number"
+                    id="threshold"
+                    value={threshold}
+                    onChange={(e) => setThreshold(Number(e.target.value))}
+                    min="1"
+                    max="50"
+                  />
+                  <span>
+                    (Higher positions trigger at {threshold * 2}% and {threshold * 4}%)
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="baseCapital">Base Capital (₹)</label>
+                <div className="setting">
+                  <input
+                    type="number"
+                    id="baseCapital"
+                    className="is-wide"
+                    value={baseCapital}
+                    onChange={(e) => setBaseCapital(Number(e.target.value))}
+                    min="10000"
+                    step="10000"
+                  />
+                  <span>(For ROI calculations)</span>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="buyLimit">Buy Limit</label>
+                <div className="setting">
+                  <input
+                    type="number"
+                    id="buyLimit"
+                    value={buyLimit === 0 ? '' : buyLimit}
+                    onChange={(e) => setBuyLimit(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                    placeholder="No limit"
+                    min="1"
+                  />
+                  <span>{buyLimit > 0 ? `Stop buying after ${buyLimit} buys` : 'Unlimited buys'}</span>
+                </div>
               </div>
             </div>
 
-            <div>
-              <label htmlFor="baseCapital" className="block text-sm font-medium text-gray-700 mb-2">
-                Base Capital (₹)
-              </label>
-              <div className="flex items-center gap-4">
-                <input
-                  type="number"
-                  id="baseCapital"
-                  value={baseCapital}
-                  onChange={(e) => setBaseCapital(Number(e.target.value))}
-                  className="block w-40 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border text-gray-900"
-                  min="10000"
-                  step="10000"
-                />
-                <span className="text-sm text-gray-500">
-                  (For ROI calculations)
-                </span>
-              </div>
+            <FileUpload onFileUpload={handleFileUpload} />
+
+            <div className="sample no-print">
+              <KeyButton className="key-main" onClick={() => void handleLoadSample()}>
+                Try with sample data
+              </KeyButton>
+              <p>Six days of fictional prices</p>
             </div>
 
-            <div>
-              <label htmlFor="buyLimit" className="block text-sm font-medium text-gray-700 mb-2">
-                Buy Limit
-              </label>
-              <div className="flex items-center gap-4">
-                <input
-                  type="number"
-                  id="buyLimit"
-                  value={buyLimit === 0 ? '' : buyLimit}
-                  onChange={(e) => setBuyLimit(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-                  placeholder="No limit"
-                  className="block w-32 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border text-gray-900"
-                  min="1"
-                />
-                <span className="text-sm text-gray-500">
-                  {buyLimit > 0 ? `Stop buying after ${buyLimit} buys` : 'Unlimited buys'}
-                </span>
+            {loading && (
+              <div className="loading" role="status">
+                <div className="bars" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+                <p>Processing your data...</p>
               </div>
-            </div>
+            )}
+
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+
+            {results && (
+              <div className="results">
+                <DownloadPDF />
+                <div id="backtest-results">
+                  <SummaryCards
+                    results={results}
+                    stockName={fileName.replace(/\.[^/.]+$/, "")} // Remove extension
+                    baseCapital={baseCapital}
+                  />
+                  <TransactionHistory transactions={results.transactions} baseThreshold={threshold} />
+                  <OpenPositions positions={results.remainingPositions} currentPrice={results.currentPrice} baseThreshold={threshold} />
+                </div>
+              </div>
+            )}
           </div>
+        </section>
 
-          <FileUpload onFileUpload={handleFileUpload} />
-
-          <div className="mb-8 text-center print:hidden">
-            <button type="button" className="site-button" onClick={() => void handleLoadSample()}>
-              Try with sample data
-            </button>
-            <p className="mt-2 text-sm text-gray-500">Six days of fictional prices</p>
-          </div>
-
-          {loading && (
-            <div className="text-center py-8">
-              <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
-              <p className="mt-4 text-gray-600">Processing your data...</p>
-            </div>
-          )}
-
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-              <p className="text-red-800">{error}</p>
-            </div>
-          )}
-
-          {results && (
-            <>
-              <div className="flex justify-end mb-4">
-                <DownloadPDF/>
-              </div>
-              <div id="backtest-results" className="space-y-6">
-                <SummaryCards 
-                  results={results} 
-                  stockName={fileName.replace(/\.[^/.]+$/, "")} // Remove extension
-                  baseCapital={baseCapital}
-                />
-                <TransactionHistory transactions={results.transactions} baseThreshold={threshold} />
-                <OpenPositions positions={results.remainingPositions} currentPrice={results.currentPrice} baseThreshold={threshold} />
-              </div>
-            </>
-          )}
+        <div className="no-print">
+          <AdSpot size="small" />
+          <Guide />
+          <AdSpot size="large" />
         </div>
-      </div>
-    </div>
+      </main>
+    </Layout>
   );
 }
 
